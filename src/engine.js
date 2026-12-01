@@ -183,7 +183,6 @@
     return {
       routeId: route.id,
       ctaUrl: insurer.ctaUrl || DATA.cta.defaultUrl,
-      copyCtaUrl: withLpSource(insurer.ctaUrl || DATA.cta.defaultUrl, DATA.cta.copyLpSource),
       insurerId: insurer.id,
       insurerName: insurer.name,
       main: main,
@@ -261,16 +260,6 @@
     }).join(", ");
   }
 
-  // Set lp_source on a URL: replace an existing value, or add it before any #hash.
-  // The value is used as written (already form-encoded, e.g. "A+B+C").
-  function withLpSource(url, value) {
-    if (!value) return url;
-    var hashAt = url.indexOf("#"), hash = hashAt === -1 ? "" : url.slice(hashAt);
-    var base = hashAt === -1 ? url : url.slice(0, hashAt);
-    if (/[?&]lp_source=/.test(base)) return base.replace(/([?&]lp_source=)[^&]*/, "$1" + value) + hash;
-    return base + (base.indexOf("?") === -1 ? "?" : "&") + "lp_source=" + value + hash;
-  }
-
   // The footer line, shared by the tool and the SEO table.
   function footerText() {
     return "Last checked: " + DATA.lastChecked + ". " + DATA.disclaimer;
@@ -299,7 +288,6 @@
     allRoutes: allRoutes,
     stateToParams: stateToParams,
     footerText: footerText,
-    formatHaveReady: formatHaveReady,
-    withLpSource: withLpSource
+    formatHaveReady: formatHaveReady
   };
 });

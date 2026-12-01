@@ -451,7 +451,7 @@ a { color: var(--ipf-primary); }
     var copyWrap = h("div", { class: "ipf-copycta-wrap", hidden: true }, [
       h("div", { class: "ipf-copycta" }, [h("p", null, [
         D.cta.copyText + " ",
-        h("a", { href: r.copyCtaUrl, target: "_top", text: D.cta.linkText })
+        h("a", { href: D.cta.copyUrl, target: "_top", text: D.cta.linkText })
       ])])
     ]);
     var band = h("div", { class: "ipf-band ipf-cta" }, [

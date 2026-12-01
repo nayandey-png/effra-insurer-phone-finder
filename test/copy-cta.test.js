@@ -7,18 +7,18 @@ var path = require("path");
 var E = require("../src/engine.js");
 var build = require("../build.js");
 
-var COPY_SRC = "lp_source=Insurer+Phone+Number+Tool+Copy";
+var COPY_URL = "https://www.effra.io/get-a-demo?lp_source=Insurer+Phone+Number+Finder";
 var BUPA_PAGE = "https://www.effra.io/integrations/insurers/bupa-automated-billing-for-healthcare-providers";
+var DEFAULT_PAGE = "https://www.effra.io/?lp_source=Insurer+Phone+Number+Tool";
+var D = E.DATA;
 
-test("copy CTA URLs: lp_source added to insurer pages, replaced on the default URL", function () {
-  var bupa = E.getStep({ insurer: "bupa", query: "invoice" }).result;
-  assert.equal(bupa.ctaUrl, BUPA_PAGE);
-  assert.equal(bupa.copyCtaUrl, BUPA_PAGE + "?" + COPY_SRC);
-  var cigna = E.getStep({ insurer: "cigna", memberId: "none" }).result;
-  assert.equal(cigna.ctaUrl, "https://www.effra.io/?lp_source=Insurer+Phone+Number+Tool");
-  assert.equal(cigna.copyCtaUrl, "https://www.effra.io/?" + COPY_SRC);
-  assert.equal(E.withLpSource("https://x.io/a#b", "Q"), "https://x.io/a?lp_source=Q#b");
-  assert.equal(E.withLpSource("https://x.io/?k=1&lp_source=old&z=2", "Q"), "https://x.io/?k=1&lp_source=Q&z=2");
+test("copy CTA: one get-a-demo URL and its own text; band URLs unchanged", function () {
+  assert.equal(D.cta.copyUrl, COPY_URL);
+  assert.equal(D.cta.copyText, "About to sit on hold? You have better things to be doing. Join the 1000+ providers letting Effra do their chasing.");
+  // Band links are untouched.
+  assert.equal(E.getStep({ insurer: "bupa", query: "invoice" }).result.ctaUrl, BUPA_PAGE);
+  assert.equal(E.getStep({ insurer: "cigna", memberId: "none" }).result.ctaUrl, DEFAULT_PAGE);
+  assert.equal(D.cta.defaultUrl, DEFAULT_PAGE);
 });
 
 var playwright = null;
@@ -57,11 +57,12 @@ test("first copy opens the box and hides the band; later copies don't re-trigger
     await page.goto(URL0 + "?insurer=bupa&query=invoice");
     var s = await state(page);
     assert.equal(s.boxShown, false); assert.equal(s.bandShown, true);
+    assert.deepEqual(await page.$eval(".ipf-band a", function (a) { return [a.getAttribute("href"), a.getAttribute("target")]; }), [BUPA_PAGE, "_top"]);
     await page.click(".ipf-number-row .ipf-copy");
     await page.waitForTimeout(100);
     s = await state(page);
     assert.equal(s.boxShown, true); assert.equal(s.bandShown, false);
-    assert.equal(s.href, BUPA_PAGE + "?" + COPY_SRC); assert.equal(s.target, "_top");
+    assert.equal(s.href, COPY_URL); assert.equal(s.target, "_top");
     assert.equal(s.focusInBox, false, "focus must not move into the box");
     assert.match(await page.textContent(".ipf-number-row .ipf-copy"), /Copied/);
     await page.waitForTimeout(2300); // expand + sway finished
@@ -84,13 +85,15 @@ test("first copy opens the box and hides the band; later copies don't re-trigger
   });
 });
 
-test("default-URL insurer (Cigna): box link uses the Copy lp_source, target _top", { skip: skip }, async function () {
+test("default-URL insurer (Cigna): box link is the get-a-demo URL, target _top; band unchanged", { skip: skip }, async function () {
   await withPage({}, async function (page) {
     await page.goto(URL0 + "?insurer=cigna&memberId=none");
     await page.click(".ipf-number-row .ipf-copy");
     await page.waitForTimeout(100);
     var s = await state(page);
-    assert.equal(s.href, "https://www.effra.io/?" + COPY_SRC); assert.equal(s.target, "_top");
+    assert.equal(s.href, COPY_URL); assert.equal(s.target, "_top");
+    var band = await page.$eval(".ipf-band a", function (a) { return [a.getAttribute("href"), a.getAttribute("target")]; });
+    assert.deepEqual(band, [DEFAULT_PAGE, "_top"]);
   });
 });
 

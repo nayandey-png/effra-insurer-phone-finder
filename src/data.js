@@ -80,10 +80,9 @@ var IPF_DATA = {
     defaultUrl: "https://www.effra.io/?lp_source=Insurer+Phone+Number+Tool",
 
     // Inline CTA shown once per page load, under the main number, the first time
-    // someone taps Copy. Its link is the same page as above with this lp_source
-    // (replacing an existing lp_source, or added to the insurer-page URLs).
-    copyText: "About to sit on hold? Effra automates insurer billing end-to-end for 1000+ providers.",
-    copyLpSource: "Insurer+Phone+Number+Tool+Copy"
+    // someone taps Copy. One link for every insurer, separate from the band's URLs.
+    copyText: "About to sit on hold? You have better things to be doing. Join the 1000+ providers letting Effra do their chasing.",
+    copyUrl: "https://www.effra.io/get-a-demo?lp_source=Insurer+Phone+Number+Finder"
   },
 
   // Tip used on every "Something else" route that goes to a general number.

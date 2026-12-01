@@ -276,10 +276,9 @@ var IPF_DATA = {
     defaultUrl: "https://www.effra.io/?lp_source=Insurer+Phone+Number+Tool",
 
     // Inline CTA shown once per page load, under the main number, the first time
-    // someone taps Copy. Its link is the same page as above with this lp_source
-    // (replacing an existing lp_source, or added to the insurer-page URLs).
-    copyText: "About to sit on hold? Effra automates insurer billing end-to-end for 1000+ providers.",
-    copyLpSource: "Insurer+Phone+Number+Tool+Copy"
+    // someone taps Copy. One link for every insurer, separate from the band's URLs.
+    copyText: "About to sit on hold? You have better things to be doing. Join the 1000+ providers letting Effra do their chasing.",
+    copyUrl: "https://www.effra.io/get-a-demo?lp_source=Insurer+Phone+Number+Finder"
   },
 
   // Tip used on every "Something else" route that goes to a general number.
@@ -1017,7 +1016,6 @@ else { window.IPF_DATA = IPF_DATA; }
     return {
       routeId: route.id,
       ctaUrl: insurer.ctaUrl || DATA.cta.defaultUrl,
-      copyCtaUrl: withLpSource(insurer.ctaUrl || DATA.cta.defaultUrl, DATA.cta.copyLpSource),
       insurerId: insurer.id,
       insurerName: insurer.name,
       main: main,
@@ -1095,16 +1093,6 @@ else { window.IPF_DATA = IPF_DATA; }
     }).join(", ");
   }
 
-  // Set lp_source on a URL: replace an existing value, or add it before any #hash.
-  // The value is used as written (already form-encoded, e.g. "A+B+C").
-  function withLpSource(url, value) {
-    if (!value) return url;
-    var hashAt = url.indexOf("#"), hash = hashAt === -1 ? "" : url.slice(hashAt);
-    var base = hashAt === -1 ? url : url.slice(0, hashAt);
-    if (/[?&]lp_source=/.test(base)) return base.replace(/([?&]lp_source=)[^&]*/, "$1" + value) + hash;
-    return base + (base.indexOf("?") === -1 ? "?" : "&") + "lp_source=" + value + hash;
-  }
-
   // The footer line, shared by the tool and the SEO table.
   function footerText() {
     return "Last checked: " + DATA.lastChecked + ". " + DATA.disclaimer;
@@ -1133,8 +1121,7 @@ else { window.IPF_DATA = IPF_DATA; }
     allRoutes: allRoutes,
     stateToParams: stateToParams,
     footerText: footerText,
-    formatHaveReady: formatHaveReady,
-    withLpSource: withLpSource
+    formatHaveReady: formatHaveReady
   };
 });
 
@@ -1387,7 +1374,7 @@ else { window.IPF_DATA = IPF_DATA; }
     var copyWrap = h("div", { class: "ipf-copycta-wrap", hidden: true }, [
       h("div", { class: "ipf-copycta" }, [h("p", null, [
         D.cta.copyText + " ",
-        h("a", { href: r.copyCtaUrl, target: "_top", text: D.cta.linkText })
+        h("a", { href: D.cta.copyUrl, target: "_top", text: D.cta.linkText })
       ])])
     ]);
     var band = h("div", { class: "ipf-band ipf-cta" }, [
