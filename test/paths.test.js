@@ -309,6 +309,18 @@ function parseCsv(text) {
   return rows;
 }
 
+test("table and CSV don't repeat a generic 'Other … number' label", function () {
+  var row = out.table.match(/<tr data-route="allianz-all">[\s\S]*?<\/tr>/)[0];
+  assert.ok(row.indexOf("Other Allianz line: +353 160 1300") !== -1, row);
+  assert.ok(row.indexOf("Other Allianz number") === -1);
+  var csv = parseCsv(out.csv), altCol = build.CSV_COLUMNS.indexOf("alternative");
+  assert.equal(csv.filter(function (r) { return r[0] === "allianz-all"; })[0][altCol], "+353 160 1300");
+  assert.ok(out.table.indexOf("Other Allianz number") === -1 && out.csv.indexOf("Other Allianz number") === -1);
+  // Meaningful labels stay.
+  var wpa = out.table.match(/<tr data-route="wpa-payment">[\s\S]*?<\/tr>/)[0];
+  assert.ok(wpa.indexOf("Other WPA line: Invoice queries: 01823 625170") !== -1, wpa);
+});
+
 test("CSV: header + one row per route, matching the data", function () {
   var rows = parseCsv(out.csv);
   assert.deepEqual(rows[0], build.CSV_COLUMNS);

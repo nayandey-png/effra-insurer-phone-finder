@@ -224,8 +224,12 @@ function routeRows() {
     var notes = [];
     if (r.covers) notes.push("This line handles: " + r.covers + ".");
     r.tips.forEach(function (t) { notes.push(t); });
+    // A label that only says "Other <insurer> number/line(s)" adds nothing next to
+    // the "Other <insurer> line:" prefix, so it's left out (same rule as the card).
+    var generic = new RegExp("^other " + r.insurerName.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " (number|lines?)$");
     var alts = r.alternatives.map(function (a) {
-      return (a.label ? a.label + ": " : "") + a.number +
+      var label = a.label && !generic.test(a.label.trim().toLowerCase()) ? a.label : "";
+      return (label ? label + ": " : "") + a.number +
         (a.menu.length ? " (" + a.menu.join(", then ") + ")" : "") +
         (a.hoursText ? ", " + a.hoursText : "");
     });
