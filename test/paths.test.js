@@ -20,6 +20,14 @@ var EXCLUDED_SOURCE_NUMBERS = {
   // the source doesn't say when clinics should use it.
   "+44 1475 492 197": "Removed by Effra: usage unclear"
 };
+// Numbers NOT in the source document that Effra added later. Each needs a reason.
+// The check below allows these in the data, and fails if one is also in the source
+// list or missing from the data.
+var ADDED_BY_EFFRA_NUMBERS = {
+  // AXA provider account services: invoice queries and invoice statuses.
+  // Mon–Thu 9am–5pm, closed Fridays. From Effra's billing team, Dec 2026.
+  "01892 504038": "AXA provider account services (Effra billing team, Dec 2026)"
+};
 var digits = function (s) { return s.replace(/\(0\)/g, "").replace(/\D/g, ""); };
 
 function deepStrings(obj, out) {
@@ -106,7 +114,14 @@ test("no number in the data that isn't in the source document, and none missing"
   var dataNumbers = [];
   D.insurers.forEach(function (ins) { Object.keys(ins.lines).forEach(function (k) { dataNumbers.push(ins.lines[k].number); }); });
   var src = SOURCE_NUMBERS.map(digits);
-  dataNumbers.forEach(function (n) { assert.ok(src.indexOf(digits(n)) !== -1, "number not in source: " + n); });
+  var added = Object.keys(ADDED_BY_EFFRA_NUMBERS).map(digits);
+  added.forEach(function (n) {
+    assert.ok(src.indexOf(n) === -1, "added number is already in the source list: " + n);
+    assert.ok(dataNumbers.some(function (d) { return digits(d) === n; }), "added number missing from data: " + n);
+  });
+  dataNumbers.forEach(function (n) {
+    assert.ok(src.indexOf(digits(n)) !== -1 || added.indexOf(digits(n)) !== -1, "number not in source or added list: " + n);
+  });
   var excluded = Object.keys(EXCLUDED_SOURCE_NUMBERS).map(digits);
   excluded.forEach(function (n) { assert.ok(src.indexOf(n) !== -1, "excluded number isn't in the source list: " + n); });
   SOURCE_NUMBERS.forEach(function (n) {
@@ -171,6 +186,50 @@ test("Have ready: comma-separated, later items start lowercase", function () {
   assert.equal(E.formatHaveReady([]), "");
   assert.ok(out.page.indexOf("E.formatHaveReady(r.haveReady)") !== -1);
   assert.ok(out.page.indexOf('haveReady.join(" · ")') === -1);
+});
+
+test("Round 8: Have ready additions, AXA wait tip, new AXA line 01892 504038", function () {
+  function res(state) { return E.getStep(state).result; }
+  var tail = "your provider number, patient's name, address and date of birth";
+  // Every route ends with the provider number; patient details everywhere except contract/details.
+  paths.forEach(function (p) {
+    var r = p.step.result, txt = E.formatHaveReady(r.haveReady), q = p.state.query;
+    if (q === "contract" || q === "details") {
+      assert.ok(/(^Y|, y)our provider number$/.test(txt), r.routeId + ": " + txt);
+      assert.ok(txt.indexOf("date of birth") === -1, r.routeId);
+    } else {
+      assert.ok(txt === "Y" + tail.slice(1) || txt.slice(-tail.length - 2) === ", " + tail, r.routeId + ": " + txt);
+    }
+  });
+  assert.equal(E.formatHaveReady(res({ insurer: "axa", query: "invoice", invoiceType: "specific" }).haveReady),
+    "Patient's policy number, invoice number, " + tail);
+  assert.equal(E.formatHaveReady(res({ insurer: "bupa", query: "contract" }).haveReady), "Your provider number");
+  assert.equal(E.formatHaveReady(res({ insurer: "axa", query: "other" }).haveReady), "Y" + tail.slice(1));
+
+  // AXA tip on every general-line route, and only there.
+  var tip = "Shortest waits are usually 9–10am and 3–5pm.";
+  E.allRoutes().filter(function (x) { return x.insurer.id === "axa"; }).forEach(function (x) {
+    assert.equal(x.result.tips.indexOf(tip) !== -1, x.route.line === "general", x.route.id);
+    assert.ok(x.result.tips.every(function (t) { return t.indexOf("3pm and 5pm") === -1; }));
+  });
+
+  // New line: hours text, Friday closed, Thursday open, and where it appears.
+  var line = E.getInsurer("axa").lines.accountInvoices;
+  assert.equal(line.number, "01892 504038");
+  assert.equal(E.formatHours(line), "Mon–Thu 9am–5pm (closed Fridays)");
+  assert.equal(E.isOpenNow(line, new Date("2026-12-04T10:00:00Z")), false, "Friday 10am UK: closed");
+  assert.equal(E.isOpenNow(line, new Date("2026-12-03T10:00:00Z")), true, "Thursday 10am UK: open");
+  assert.equal(E.isOpenNow(line, new Date("2026-12-03T17:00:00Z")), false, "Thursday 5pm UK: closed");
+  ["axa-invoice-specific", "axa-invoice-account-other", "axa-payment-other"].forEach(function (id) {
+    var x = E.allRoutes().filter(function (y) { return y.route.id === id; })[0];
+    assert.deepEqual(x.result.alternatives.map(function (a) { return a.number; }), ["01892 504038"], id);
+    var row = out.table.match(new RegExp('<tr data-route="' + id + '">[\\s\\S]*?</tr>'))[0];
+    assert.ok(row.indexOf("01892 504038") !== -1 && row.indexOf("Mon–Thu 9am–5pm (closed Fridays)") !== -1, id + " table row");
+    var csvRow = out.csv.split("\r\n").filter(function (l) { return l.indexOf(id + ",") === 0; })[0];
+    assert.ok(csvRow.indexOf("01892 504038") !== -1, id + " csv row");
+  });
+  assert.equal(res({ insurer: "axa", query: "invoice", invoiceType: "specific" }).main.number, "01892 503030");
+  assert.equal(res({ insurer: "axa", query: "payment", policy: "unknown" }).main.number, "020 4626 3233");
 });
 
 test("sanitize drops invalid or irrelevant URL params", function () {
@@ -291,7 +350,7 @@ test("result buttons: 'Return to main menu' replaces 'Start over'", function () 
 test("footer text is exact, built from lastChecked, and shared by tool and table", function () {
   var expected = "Last checked: " + D.lastChecked + ". Numbers and menu options may change. Not affiliated with these insurers.";
   assert.equal(E.footerText(), expected);
-  assert.equal(D.lastChecked, "November 2026");
+  assert.equal(D.lastChecked, "December 2026");
   assert.ok(/footerEl\.textContent = E\.footerText\(\);/.test(out.page));
   assert.equal(out.table.split(expected).length - 1, 2, "table: top and bottom footer lines");
   assert.ok(out.table.indexOf(" · Numbers") === -1 && out.page.indexOf("can change. Not affiliated") === -1);

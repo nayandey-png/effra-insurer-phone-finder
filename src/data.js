@@ -50,7 +50,9 @@
  *               { days: "Mon-Fri", from: "09:00", to: "17:00" }
  *               (days: Mon Tue Wed Thu Fri Sat Sun, a range "Mon-Fri", or "Sat").
  *               Times are UK time, 24-hour clock. Bank holidays are not modelled.
- *    hoursNote  (optional) Shown when the hours can't be put in the format above.
+ *    hoursNote  (optional) With hours: added in brackets, e.g. "closed Fridays"
+ *               → "Mon–Thu 9am–5pm (closed Fridays)". Without hours: shown
+ *               on its own (e.g. "Open from 1pm UK time").
  *    tips       (optional) Tips shown on every route that uses this line.
  *
  *  Never add a number, option, hours or a bank-holiday rule that isn't in the
@@ -63,7 +65,7 @@ var IPF_DATA = {
   // Shown in the tool footer AND the SEO table. Update this whenever the
   // numbers are re-checked.
   // ---------------------------------------------------------------------------
-  lastChecked: "November 2026",
+  lastChecked: "December 2026",
 
   // Footer disclaimer. The footer reads "Last checked: <lastChecked>. <disclaimer>"
   // in the tool (insurer list) and in insurer-table.html.
@@ -82,6 +84,12 @@ var IPF_DATA = {
   transferTip: "Ask the agent to transfer you to the right team.",
 
   // Default "Have ready" list per query type. A route can override with `haveReady`.
+  // Added to the end of EVERY route's "Have ready" list (confirmed by Effra's
+  // billing team, Dec 2026; not in the source doc). Queries listed in
+  // `haveReadyProviderOnly` don't involve a patient, so they get only the first item.
+  haveReadyAlways: ["Your provider number", "Patient's name, address and date of birth"],
+  haveReadyProviderOnly: ["contract", "details"],
+
   haveReadyDefaults: {
     invoice:  ["Invoice number", "Patient's membership number"],
     payment:  ["Invoice number", "Patient's membership number"],
@@ -158,13 +166,19 @@ var IPF_DATA = {
         general: {
           number: "01892 503030",
           hours: [{ days: "Mon-Fri", from: "09:00", to: "17:00" }],
-          tips: ["Wait times are usually shortest between 3pm and 5pm."]
+          // Confirmed by Effra's billing team (Dec 2026); source doc says 3–5pm only.
+          tips: ["Shortest waits are usually 9–10am and 3–5pm."]
         },
         // Accepted by Effra: hours unknown for these two lines.
         bristol: { number: "0800 854929", team: "AXA Bristol Team", hours: null },
         hol: { number: "0345 600 7696", team: "Health-on-Line Team",
                hours: [{ days: "Mon-Fri", from: "08:00", to: "18:00" }] },
-        accountOther: { number: "020 4626 3233", team: "Provider account services", hours: null }
+        accountOther: { number: "020 4626 3233", team: "Provider account services", hours: null },
+        // Added by Effra's billing team (Dec 2026); not in the source doc.
+        // Invoice queries and invoice statuses. Closed on Fridays.
+        accountInvoices: { number: "01892 504038", team: "Provider account services",
+                           hours: [{ days: "Mon-Thu", from: "09:00", to: "17:00" }],
+                           hoursNote: "closed Fridays" }
       },
       questions: ["query", "invoiceType", "policy"],
       routes: [
@@ -178,7 +192,8 @@ var IPF_DATA = {
             "Go through your invoices one at a time.",
             "If AXA reassesses an invoice over the phone, it usually takes about 5 days, then shows on your remittance around a month later."
           ],
-          haveReady: ["Patient's policy number", "Invoice number"]
+          haveReady: ["Patient's policy number", "Invoice number"],
+          alternatives: [{ line: "accountInvoices", menu: [], label: "Invoice queries and invoice statuses" }]
         },
         // Provider account services (invoice route)
         {
@@ -197,7 +212,8 @@ var IPF_DATA = {
           id: "axa-invoice-account-other",
           when: { query: "invoice", invoiceType: "account", policy: ["other", "unknown"] },
           line: "accountOther", menu: [],
-          haveReady: ["Patient's policy number", "Invoice number"]
+          haveReady: ["Patient's policy number", "Invoice number"],
+          alternatives: [{ line: "accountInvoices", menu: [], label: "Invoice queries and invoice statuses" }]
         },
         // Provider account services (payment / remittance route)
         {
@@ -221,6 +237,7 @@ var IPF_DATA = {
           when: { query: "payment", policy: ["other", "unknown"] },
           line: "accountOther", menu: [],
           haveReady: ["Patient's policy number", "Invoice number"],
+          alternatives: [{ line: "accountInvoices", menu: [], label: "Invoice queries and invoice statuses" }],
           needsVerification: true,
           verifyNote: "Payment queries sent to account services, not Op 1 → Op 2 ('amount AXA paid')."
         },

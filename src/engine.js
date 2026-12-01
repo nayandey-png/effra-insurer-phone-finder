@@ -117,9 +117,10 @@
   function formatHours(line) {
     if (line.hours === "24/7") return "24/7";
     if (!line.hours) return line.hoursNote || "";
-    return line.hours.map(function (w) {
+    var text = line.hours.map(function (w) {
       return w.days.replace("-", "–") + " " + formatTime(w.from) + "–" + formatTime(w.to);
     }).join(", ");
+    return line.hoursNote ? text + " (" + line.hoursNote + ")" : text;
   }
 
   // UK weekday + minutes since midnight for a given instant.
@@ -169,8 +170,11 @@
     var main = describeLine(insurer, route.line, route.menu);
     var line = insurer.lines[route.line];
     var tips = [].concat(route.tips || [], route.transfer ? [DATA.transferTip] : [], line.tips || [], insurer.tips || []);
-    var haveReady = route.haveReady ||
+    var own = route.haveReady ||
       (state.query && DATA.haveReadyDefaults[state.query]) || [];
+    var always = DATA.haveReadyAlways || [];
+    if (state.query && (DATA.haveReadyProviderOnly || []).indexOf(state.query) !== -1) always = always.slice(0, 1);
+    var haveReady = own.concat(always.filter(function (x) { return own.indexOf(x) === -1; }));
     var alternatives = (route.alternatives || []).map(function (a) {
       var d = describeLine(insurer, a.line, a.menu);
       d.label = a.label || "";
