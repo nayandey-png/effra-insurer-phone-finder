@@ -112,10 +112,11 @@ h1, h2, h3 { line-height: 1.25; margin: 0; }
 .ipf-nowrap { white-space: nowrap; }
 .ipf-label { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ipf-muted); font-weight: 600; margin: 0 0 4px; }
 .ipf-team { color: var(--ipf-muted); margin: 0 0 4px; }
-.ipf-number-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 2px 0 14px; }
-.ipf-number { font-size: clamp(1.7rem, 7.5vw, 2.3rem); font-weight: 700; color: var(--ipf-primary); text-decoration: none; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.ipf-number-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 2px 0 14px; }
+.ipf-number { font-size: clamp(1.6rem, 7.2vw, 2.3rem); font-weight: 700; color: var(--ipf-primary); text-decoration: none; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
 .ipf-number:hover { text-decoration: underline; }
-.ipf-copy { border: 1px solid var(--ipf-primary); background: var(--ipf-bg); color: var(--ipf-primary); border-radius: var(--ipf-radius-btn); padding: 6px 16px; min-height: 40px; font-weight: 600; }
+/* Fixed width that fits both "Copy" and "Copied ✓", so the label change never moves anything */
+.ipf-copy { flex: none; width: 86px; border: 1px solid var(--ipf-primary); background: var(--ipf-bg); color: var(--ipf-primary); border-radius: var(--ipf-radius-btn); padding: 6px 4px; min-height: 40px; font-weight: 600; font-size: .9375rem; text-align: center; white-space: nowrap; }
 .ipf-copy:hover { background: var(--ipf-primary-soft); }
 .ipf-section { margin-top: 14px; }
 .ipf-section p { margin: 0; }
@@ -139,7 +140,7 @@ h1, h2, h3 { line-height: 1.25; margin: 0; }
 .ipf-number-row.is-compact { margin: 0 0 8px; gap: 8px 12px; }
 .ipf-other > :last-child { margin-bottom: 0; }
 .ipf-number.is-small { font-size: 1.15rem; }
-.ipf-other .ipf-copy { min-height: 36px; padding: 4px 12px; font-size: .88rem; }
+.ipf-other .ipf-copy { width: 78px; min-height: 36px; padding: 4px; font-size: .88rem; }
 .ipf-menu.is-compact .ipf-menu-step { background: var(--ipf-accent-soft); color: var(--ipf-on-accent); padding: 3px 12px; font-size: .88rem; font-weight: 600; }
 .ipf-other-hours { margin-top: 8px; }
 .ipf-hours { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -160,6 +161,16 @@ h1, h2, h3 { line-height: 1.25; margin: 0; }
 .ipf-band p { margin: 0 0 14px; font-size: .98rem; }
 .ipf-band-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 22px; border-radius: var(--ipf-radius-btn); background: var(--ipf-accent); color: var(--ipf-on-accent); font-weight: 700; text-decoration: none; white-space: nowrap; transition: background .15s; }
 .ipf-band-btn:hover { background: var(--ipf-accent-hover); }
+
+/* Copy-triggered CTA: opens under the main number the first time someone taps Copy */
+.ipf-copycta-wrap { margin: -4px 0 16px; }
+.ipf-copycta-wrap.is-expanding { overflow: hidden; height: 0; transition: height .5s ease; }
+.ipf-copycta { background: var(--ipf-accent-soft); border: 1px solid var(--ipf-primary); border-radius: var(--ipf-radius); color: var(--ipf-text); padding: 10px 12px; font-size: 13px; line-height: 1.45; transform-origin: top center; }
+.ipf-copycta p { margin: 0; }
+.ipf-copycta a { color: var(--ipf-text); font-weight: 700; text-decoration: underline; white-space: nowrap; }
+.ipf-copycta.is-swaying { animation: ipf-sway 1.4s ease-in-out both; }
+@keyframes ipf-sway { 0% { transform: rotate(0); } 15% { transform: rotate(3deg); } 45% { transform: rotate(-2deg); } 75% { transform: rotate(1deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .ipf-copycta-wrap.is-expanding { transition: none; } .ipf-copycta.is-swaying { animation: none; } }
 .ipf-band :focus-visible { outline-color: var(--ipf-focus-on-band); }
 
 .ipf-footer { margin-top: 24px; font-size: .82rem; color: var(--ipf-muted); }
@@ -201,6 +212,37 @@ a { color: var(--ipf-primary); }
   var embedded = (function () { try { return window.parent !== window; } catch (e) { return true; } })();
   var state = {};
   var badgeEls = [];
+  // Has the copy-triggered CTA been shown on this page load? Memory only, by design.
+  var copyCtaShown = false;
+
+  function reducedMotion() {
+    try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; }
+  }
+
+  // Open the inline CTA box (once per page load) and hide the card's bottom band.
+  function openCopyCta(wrap, band) {
+    if (copyCtaShown || !wrap) return;
+    copyCtaShown = true;
+    var box = wrap.firstChild;
+    wrap.hidden = false;
+    if (band) band.hidden = true;
+    if (reducedMotion()) { postHeight(); return; }
+    wrap.classList.add("is-expanding");
+    var target = box.offsetHeight;
+    wrap.style.height = "0px";
+    void wrap.offsetHeight; // start the transition from 0
+    wrap.style.height = target + "px";
+    var finished = false;
+    function afterExpand() {
+      if (finished) return; finished = true;
+      wrap.classList.remove("is-expanding");
+      wrap.style.height = "";
+      box.classList.add("is-swaying");
+      postHeight();
+    }
+    wrap.addEventListener("transitionend", afterExpand, { once: true });
+    setTimeout(afterExpand, 700); // in case transitionend doesn't fire
+  }
 
   var stepEl = document.getElementById("ipf-step");
   var liveEl = document.getElementById("ipf-live");
@@ -361,10 +403,14 @@ a { color: var(--ipf-primary); }
     }));
   }
 
-  function copyButton(text) {
+  function copyButton(text, onCopied) {
     var btn = h("button", { type: "button", class: "ipf-copy", "aria-label": "Copy number " + text, text: "Copy" });
     btn.addEventListener("click", function () {
-      function done() { btn.textContent = "Copied"; announce("Number copied"); setTimeout(function () { btn.textContent = "Copy"; }, 2000); }
+      function done() {
+        btn.textContent = "Copied ✓"; announce("Number copied");
+        setTimeout(function () { btn.textContent = "Copy"; }, 2000);
+        if (onCopied) onCopied();
+      }
       function fallback() {
         try {
           var ta = h("textarea", { readonly: true, style: "position:absolute;left:-9999px" }); ta.value = text;
@@ -402,12 +448,24 @@ a { color: var(--ipf-primary); }
   function renderResultStep(step) {
     var r = step.result, m = r.main;
     var title = "Call " + r.insurerName;
+    var copyWrap = h("div", { class: "ipf-copycta-wrap", hidden: true }, [
+      h("div", { class: "ipf-copycta" }, [h("p", null, [
+        D.cta.copyText + " ",
+        h("a", { href: r.copyCtaUrl, target: "_top", text: D.cta.linkText })
+      ])])
+    ]);
+    var band = h("div", { class: "ipf-band ipf-cta" }, [
+      h("p", null, keepHyphenatedTogether(D.cta.text)),
+      h("a", { class: "ipf-band-btn", href: r.ctaUrl, target: "_top", text: D.cta.linkText })
+    ]);
+    function onCopied() { openCopyCta(copyWrap, band); }
     var body = [
       m.team ? h("p", { class: "ipf-team", text: m.team }) : null,
       h("div", { class: "ipf-number-row" }, [
         h("a", { class: "ipf-number", href: m.tel, target: "_top", "aria-label": "Call " + m.number, text: m.number }),
-        copyButton(m.number)
+        copyButton(m.number, onCopied)
       ]),
+      copyWrap,
       m.menu.length ? section("Phone menu", [menuBlock(m.menu)]) : null,
       m.hoursText ? section("Opening hours", [hoursBlock(m.line, m.hoursText)]) : null,
       r.covers ? section("This line handles", [h("p", { text: r.covers })]) : null,
@@ -428,7 +486,7 @@ a { color: var(--ipf-primary); }
             a.label ? h("p", { class: "ipf-other-label", text: a.label }) : null,
             h("div", { class: "ipf-number-row is-compact" }, [
               h("a", { class: "ipf-number is-small", href: a.tel, target: "_top", "aria-label": "Call " + a.number, text: a.number }),
-              copyButton(a.number)
+              copyButton(a.number, onCopied)
             ]),
             a.menu.length ? menuBlock(a.menu, true) : null,
             a.hoursText ? h("div", { class: "ipf-other-hours" }, [hoursBlock(a.line, a.hoursText)]) : null
@@ -447,10 +505,7 @@ a { color: var(--ipf-primary); }
           h("button", { type: "button", class: "ipf-btn", onclick: function () { go(E.parentState(state)); } }, [h("span", { "aria-hidden": "true", text: "← " }), "Back"]),
           h("button", { type: "button", class: "ipf-btn", onclick: function () { go({}); }, text: "Return to main menu" })
         ]),
-        h("div", { class: "ipf-band ipf-cta" }, [
-          h("p", null, keepHyphenatedTogether(D.cta.text)),
-          h("a", { class: "ipf-band-btn", href: r.ctaUrl, target: "_top", text: D.cta.linkText })
-        ])
+        band
       ]))
     ];
   }

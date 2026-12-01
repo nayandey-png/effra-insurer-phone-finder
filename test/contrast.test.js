@@ -43,6 +43,8 @@ var PAIRS = [
   ["on-accent", "accent", 4.5, "menu-step chips, See how button"],
   ["on-accent", "accent-hover", 4.5, "See how button on hover"],
   ["on-accent", "accent-soft", 4.5, "compact menu chips (other lines)"],
+  ["text", "accent-soft", 4.5, "copy-triggered CTA box text and See how link"],
+  ["primary", "accent-soft", 3, "copy-triggered CTA box border"],
   ["on-band", "band", 4.5, "CTA band text"],
   ["accent", "band", 3, "See how button edge against the dark band"],
   ["focus-on-band", "band", 3, "focus ring inside the dark band"],
