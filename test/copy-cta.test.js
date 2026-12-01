@@ -196,6 +196,40 @@ test("tapping the phone number opens the box without blocking the call; shares t
   });
 });
 
+test("'Other … lines' panel never shows the same label text twice", { skip: skip }, async function () {
+  var withAlts = E.enumeratePaths().filter(function (p) { return p.step.type === "result" && p.step.result.alternatives.length; });
+  assert.ok(withAlts.length > 10);
+  await withPage({}, async function (page) {
+    for (var i = 0; i < withAlts.length; i++) {
+      var p = withAlts[i];
+      await page.goto(URL0 + "?" + new URLSearchParams(p.state).toString());
+      var texts = await page.evaluate(function () {
+        var d = document.querySelector("details.ipf-others"); d.open = true;
+        return [d.querySelector("summary > span").textContent]
+          .concat([].map.call(d.querySelectorAll(".ipf-other-label"), function (l) { return l.textContent; }));
+      });
+      var norm = texts.map(function (t) { return t.replace(/\s*\(\d+\)\s*$/, "").trim().toLowerCase(); });
+      assert.equal(new Set(norm).size, norm.length, p.step.result.routeId + " repeats a label: " + JSON.stringify(texts));
+    }
+    // Allianz: no label inside, number and Copy still shown.
+    await page.goto(URL0 + "?insurer=allianz");
+    var allianz = await page.evaluate(function () {
+      var d = document.querySelector("details.ipf-others"); d.open = true;
+      var li = d.querySelector(".ipf-other");
+      return { heading: d.querySelector("summary > span").textContent, labels: d.querySelectorAll(".ipf-other-label").length,
+        number: li.querySelector("a.ipf-number").textContent, copy: !!li.querySelector(".ipf-copy") };
+    });
+    assert.deepEqual(allianz, { heading: "Other Allianz number", labels: 0, number: "+353 160 1300", copy: true });
+    // Other insurers keep their labels.
+    await page.goto(URL0 + "?insurer=wpa&query=payment");
+    assert.deepEqual(await page.$$eval(".ipf-other-label", function (l) { return l.map(function (x) { return x.textContent; }); }),
+      ["Invoice queries", "Treatment or claim queries"]);
+    await page.goto(URL0 + "?insurer=axa&query=invoice&invoiceType=specific");
+    assert.deepEqual(await page.$$eval(".ipf-other-label", function (l) { return l.map(function (x) { return x.textContent; }); }),
+      ["Invoice queries and invoice statuses"]);
+  });
+});
+
 test("reduced motion: box appears instantly, without animation classes", { skip: skip }, async function () {
   await withPage({ reducedMotion: "reduce" }, async function (page) {
     await page.goto(URL0 + "?insurer=bupa&query=invoice");

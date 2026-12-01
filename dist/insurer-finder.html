@@ -1402,14 +1402,20 @@ else { window.IPF_DATA = IPF_DATA; }
     var others = null;
     if (r.alternatives.length) {
       var many = r.alternatives.length > 1;
+      var othersHeading = "Other " + r.insurerName + (many ? " lines (" + r.alternatives.length + ")" : " number");
+      // Skip a line label that just repeats the panel heading (e.g. Allianz's "Other Allianz number").
+      var sameText = function (x, y) {
+        var norm = function (t) { return String(t || "").replace(/\s*\(\d+\)\s*$/, "").trim().toLowerCase(); };
+        return norm(x) === norm(y);
+      };
       others = h("details", { class: "ipf-others", open: isWide() }, [
         h("summary", null, [
-          h("span", { text: "Other " + r.insurerName + (many ? " lines (" + r.alternatives.length + ")" : " number") }),
+          h("span", { text: othersHeading }),
           h("span", { class: "ipf-note", text: "If the number above can't help" })
         ]),
         h("ul", { class: "ipf-others-list" }, r.alternatives.map(function (a) {
           return h("li", { class: "ipf-other" }, [
-            a.label ? h("p", { class: "ipf-other-label", text: a.label }) : null,
+            a.label && !sameText(a.label, othersHeading) ? h("p", { class: "ipf-other-label", text: a.label }) : null,
             h("div", { class: "ipf-number-row is-compact" }, [
               h("a", { class: "ipf-number is-small", href: a.tel, target: "_top", "aria-label": "Call " + a.number, text: a.number, onclick: onNumberTap }),
               copyButton(a.number, onCopied)
