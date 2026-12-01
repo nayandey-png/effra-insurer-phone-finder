@@ -52,7 +52,7 @@ var state = function (page) {
   });
 };
 
-test("first copy opens the box and hides the band; later copies don't re-trigger", { skip: skip }, async function () {
+test("first copy on each card opens the box and hides the band; later copies on that card don't", { skip: skip }, async function () {
   await withPage({}, async function (page) {
     await page.goto(URL0 + "?insurer=bupa&query=invoice");
     var s = await state(page);
@@ -74,14 +74,36 @@ test("first copy opens the box and hides the band; later copies don't re-trigger
     s = await state(page);
     assert.equal(s.boxShown, true); assert.equal(s.bandShown, false);
     assert.ok(!/is-swaying/.test(s.boxClass) && !/is-expanding/.test(s.wrapClass), "second copy must not animate again (was: " + classes + ")");
-    // A different result in the same page load: band shows, box doesn't reappear.
+    // A second result (via Return to main menu): band shows until its first copy,
+    // which opens the box with the animation again; a second copy there doesn't.
     await page.click("text=Return to main menu");
     await page.click(".ipf-option:has-text('Cigna')");
     await page.click("text=No member ID");
+    s = await state(page);
+    assert.equal(s.boxShown, false); assert.equal(s.bandShown, true);
+    await page.click(".ipf-number-row .ipf-copy");
+    await page.waitForTimeout(100);
+    s = await state(page);
+    assert.equal(s.boxShown, true); assert.equal(s.bandShown, false);
+    assert.match(s.wrapClass, /is-expanding/, "expand animation runs on the second card");
+    await page.waitForTimeout(800);
+    assert.match((await state(page)).boxClass, /is-swaying/, "sway runs on the second card");
+    await page.waitForTimeout(1600);
+    await page.evaluate(function () { document.querySelector(".ipf-copycta").classList.remove("is-swaying"); });
     await page.click(".ipf-number-row .ipf-copy");
     await page.waitForTimeout(800);
     s = await state(page);
+    assert.ok(!/is-swaying/.test(s.boxClass) && !/is-expanding/.test(s.wrapClass), "second copy on the same card must not animate");
+    // Back, then the same answer again: the same result is a fresh card, so its first
+    // copy opens the box again.
+    await page.click(".ipf-actions button:has-text('Back')");
+    await page.click("text=No member ID");
+    s = await state(page);
     assert.equal(s.boxShown, false); assert.equal(s.bandShown, true);
+    await page.click(".ipf-number-row .ipf-copy");
+    await page.waitForTimeout(100);
+    s = await state(page);
+    assert.equal(s.boxShown, true); assert.equal(s.bandShown, false);
   });
 });
 

@@ -1135,17 +1135,16 @@ else { window.IPF_DATA = IPF_DATA; }
   var embedded = (function () { try { return window.parent !== window; } catch (e) { return true; } })();
   var state = {};
   var badgeEls = [];
-  // Has the copy-triggered CTA been shown on this page load? Memory only, by design.
-  var copyCtaShown = false;
 
   function reducedMotion() {
     try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; }
   }
 
-  // Open the inline CTA box (once per page load) and hide the card's bottom band.
+  // Open the inline CTA box (once per result card) and hide the card's bottom band.
+  // Each visit to a result builds a fresh card, so its first Copy opens the box again.
   function openCopyCta(wrap, band) {
-    if (copyCtaShown || !wrap) return;
-    copyCtaShown = true;
+    if (!wrap || wrap.getAttribute("data-shown")) return;
+    wrap.setAttribute("data-shown", "true");
     var box = wrap.firstChild;
     wrap.hidden = false;
     if (band) band.hidden = true;

@@ -63,7 +63,7 @@ Edit `lastChecked` near the top of `src/data.js` (e.g. `"February 2027"`) and re
 The "See how →" link on each result goes to that insurer's Effra page, set by `ctaUrl` on the insurer in `src/data.js`. Bupa, AXA, Aviva, Vitality, WPA and Healix have their own pages. Insurers without a `ctaUrl` (Allianz, Cigna, AXA Global, Bupa Global) use `cta.defaultUrl` (`https://www.effra.io/?lp_source=Insurer+Phone+Number+Tool`). Links open with `target="_top"`, so they navigate the Effra page itself, not the inside of the iframe.
 
 **Copy-triggered CTA.** The first time someone taps any Copy button on a result card, a small yellow box opens under the main number: "About to sit on hold? You have better things to be doing. Join the 1000+ providers letting Effra do their chasing. See how →".
-- **Once per page load:** later copies just show "Copied ✓". "Already shown" is kept in memory only, so a reload resets it.
+- **Once per result card:** every time someone reaches a result (including after Back or Return to main menu), the first Copy on that card opens the box with its animation. Further copies on the same card just show "Copied ✓". Nothing is stored in the browser.
 - **Only one CTA on screen:** while the box is open, that card's dark band is hidden. Other results show the band as normal.
 - **Link:** the same for every insurer, `https://www.effra.io/get-a-demo?lp_source=Insurer+Phone+Number+Finder`, opening with `target="_top"`. It's separate from the band's links, which don't change.
 - **Text and link:** `cta.copyText` and `cta.copyUrl` in `src/data.js`.
