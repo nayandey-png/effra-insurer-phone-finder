@@ -136,6 +136,66 @@ test("copying an alternative number also triggers the box (under the main number
   });
 });
 
+// Click a tel: link in the page and report whether anything prevented its default.
+// A window listener (registered by the test, runs after the link's own handlers)
+// records defaultPrevented, then cancels the navigation so the test page stays put.
+async function tapNumber(page, selector) {
+  return page.evaluate(function (sel) {
+    var a = document.querySelector(sel);
+    var before = [a.getAttribute("href"), a.getAttribute("target")];
+    var seen = null;
+    function spy(e) { seen = e.defaultPrevented; e.preventDefault(); }
+    window.addEventListener("click", spy);
+    a.click();
+    window.removeEventListener("click", spy);
+    return { prevented: seen, before: before, after: [a.getAttribute("href"), a.getAttribute("target")] };
+  }, selector);
+}
+
+test("tapping the phone number opens the box without blocking the call; shares the per-card flag with Copy", { skip: skip }, async function () {
+  await withPage({}, async function (page) {
+    // Fresh card: tap the main number.
+    await page.goto(URL0 + "?insurer=bupa&query=invoice");
+    var t = await tapNumber(page, ".ipf-number-row > a.ipf-number");
+    assert.equal(t.prevented, false, "the tel: click's default must not be prevented");
+    assert.deepEqual(t.before, ["tel:03457553333", "_top"]);
+    assert.deepEqual(t.after, t.before, "href and target unchanged");
+    await page.waitForTimeout(100);
+    var s = await state(page);
+    assert.equal(s.boxShown, true); assert.equal(s.bandShown, false);
+    assert.match(s.wrapClass, /is-expanding/);
+    // Then Copy on the same card: no re-animation.
+    await page.waitForTimeout(2300);
+    await page.evaluate(function () { document.querySelector(".ipf-copycta").classList.remove("is-swaying"); });
+    await page.click(".ipf-number-row .ipf-copy");
+    await page.waitForTimeout(800);
+    s = await state(page);
+    assert.ok(!/is-swaying/.test(s.boxClass) && !/is-expanding/.test(s.wrapClass), "Copy after a number tap must not re-animate");
+
+    // Fresh card the other way round: Copy first, then tap the number.
+    await page.goto(URL0 + "?insurer=healix&query=preauth");
+    await page.click(".ipf-number-row .ipf-copy");
+    await page.waitForTimeout(2500);
+    await page.evaluate(function () { document.querySelector(".ipf-copycta").classList.remove("is-swaying"); });
+    t = await tapNumber(page, ".ipf-number-row > a.ipf-number");
+    assert.equal(t.prevented, false);
+    await page.waitForTimeout(800);
+    s = await state(page);
+    assert.equal(s.boxShown, true);
+    assert.ok(!/is-swaying/.test(s.boxClass) && !/is-expanding/.test(s.wrapClass), "number tap after Copy must not re-animate");
+
+    // An alternative number also triggers it on a fresh card, and isn't blocked.
+    await page.goto(URL0 + "?insurer=wpa&query=payment");
+    await page.evaluate(function () { document.querySelector("details.ipf-others").open = true; });
+    t = await tapNumber(page, ".ipf-other a.ipf-number");
+    assert.equal(t.prevented, false);
+    assert.deepEqual(t.after, t.before);
+    await page.waitForTimeout(100);
+    s = await state(page);
+    assert.equal(s.boxShown, true); assert.equal(s.bandShown, false);
+  });
+});
+
 test("reduced motion: box appears instantly, without animation classes", { skip: skip }, async function () {
   await withPage({ reducedMotion: "reduce" }, async function (page) {
     await page.goto(URL0 + "?insurer=bupa&query=invoice");

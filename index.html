@@ -457,11 +457,15 @@ a { color: var(--ipf-primary); }
       h("p", null, keepHyphenatedTogether(D.cta.text)),
       h("a", { class: "ipf-band-btn", href: r.ctaUrl, target: "_top", text: D.cta.linkText })
     ]);
+    // Copy, or tapping a phone number, opens the box (first time on this card only).
     function onCopied() { openCopyCta(copyWrap, band); }
+    // Tapping the number: open the box alongside dialling. Never prevents or delays
+    // the tel: navigation; the link's href and target are untouched.
+    function onNumberTap() { try { openCopyCta(copyWrap, band); } catch (e) {} }
     var body = [
       m.team ? h("p", { class: "ipf-team", text: m.team }) : null,
       h("div", { class: "ipf-number-row" }, [
-        h("a", { class: "ipf-number", href: m.tel, target: "_top", "aria-label": "Call " + m.number, text: m.number }),
+        h("a", { class: "ipf-number", href: m.tel, target: "_top", "aria-label": "Call " + m.number, text: m.number, onclick: onNumberTap }),
         copyButton(m.number, onCopied)
       ]),
       copyWrap,
@@ -484,7 +488,7 @@ a { color: var(--ipf-primary); }
           return h("li", { class: "ipf-other" }, [
             a.label ? h("p", { class: "ipf-other-label", text: a.label }) : null,
             h("div", { class: "ipf-number-row is-compact" }, [
-              h("a", { class: "ipf-number is-small", href: a.tel, target: "_top", "aria-label": "Call " + a.number, text: a.number }),
+              h("a", { class: "ipf-number is-small", href: a.tel, target: "_top", "aria-label": "Call " + a.number, text: a.number, onclick: onNumberTap }),
               copyButton(a.number, onCopied)
             ]),
             a.menu.length ? menuBlock(a.menu, true) : null,
